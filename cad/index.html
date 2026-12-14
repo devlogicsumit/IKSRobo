@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>4WD RoboSoccer Bot – CAD Viewer</title>
+<meta name="claude:search" content="Interactive 3D CAD model of a four-wheel-drive Arduino football (RoboSoccer) robot with a two-tier chassis, BO motors, curved ball scoop, kicker servo and electronics blocks. Orbit, view presets, exploded view, layer toggles and STL export for 3D printing. Also known as a robot soccer bot CAD or Arduino robot chassis viewer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#eef2f6;--pn:#fff;--ink:#1b2631;--mu:#5c6c7b;--ln:#cdd7e0;--ac:#0b64c0;--ac2:#e8f1fb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f151b;--pn:#19222b;--ink:#e5ecf2;--mu:#92a3b3;--ln:#2c3945;--ac:#5aa9ff;--ac2:#1d3550}}
+:root[data-theme="dark"]{--bg:#0f151b;--pn:#19222b;--ink:#e5ecf2;--mu:#92a3b3;--ln:#2c3945;--ac:#5aa9ff;--ac2:#1d3550}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#v{position:absolute;inset:0}#v canvas{display:block}
+#p{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;width:min(290px,calc(100% - 20px));max-height:calc(100% - 70px);overflow:auto;background:var(--pn);border:1px solid var(--ln);border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.15)}
+summary{cursor:pointer;padding:10px 12px;font-weight:600}
+.in{padding:0 12px 12px}h4{margin:12px 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
+.g{display:flex;flex-wrap:wrap;gap:6px}
+button,select,input[type=text]{font:inherit;color:var(--ink);background:var(--pn);border:1px solid var(--ln);border-radius:6px;padding:6px 10px}
+button{cursor:pointer}button:hover{border-color:var(--ac)}button.on{background:var(--ac2);border-color:var(--ac);color:var(--ac)}
+button.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+label.c{display:flex;align-items:center;gap:6px;margin:3px 0;width:100%}input[type=text]{width:100%;box-sizing:border-box}
+#st{margin-top:8px;color:var(--mu);min-height:1.4em}
+#info{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);text-align:center;color:var(--mu);font-size:11px;pointer-events:none}
+</style></head><body>
+<div id="v"></div>
+<details id="p" open><summary>4WD RoboSoccer Bot · CAD</summary><div class="in">
+<h4>View</h4><div class="g">
+<button data-v="iso">Isometric</button><button data-v="top">Top</button><button data-v="front">Front</button><button data-v="side">Side</button>
+<button id="ex">Exploded view</button></div>
+<h4>Layers</h4>
+<label class="c"><input type="checkbox" data-l="chassis" checked> Chassis (decks, standoffs)</label>
+<label class="c"><input type="checkbox" data-l="wheels" checked> Wheels / motors / brackets</label>
+<label class="c"><input type="checkbox" data-l="elec" checked> Electronics</label>
+<label class="c"><input type="checkbox" data-l="scoop" checked> Front scoop + kicker</label>
+<label class="c"><input type="checkbox" id="ball" checked> Football Ø60 (clearance check)</label>
+<h4>Embossed label</h4><input type="text" id="lbl" value="[PROJECT / ROBOT NAME]" maxlength="26" aria-label="Deck label">
+<h4>Export STL (mm, Z-up)</h4>
+<div class="g"><select id="fmt" aria-label="STL format"><option value="bin">Binary</option><option value="asc">ASCII</option></select></div>
+<div class="g" style="margin-top:6px"><button class="pri" id="e1">Printable parts</button><button id="e2">Full assembly</button></div>
+<div id="st"></div></div></details>
+<div id="info">Chassis 180×140×4 · deck gap 40 · wheels Ø65×25 · scoop 120 wide × 45 high · drag to orbit, scroll to zoom, right-drag to pan</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/STLExporter.js"></script>
+<script>
+const $=id=>document.getElementById(id),PI=Math.PI;
+const host=$('v'),R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(2,devicePixelRatio));host.appendChild(R.domElement);
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,1,3000),T=[20,45,0];
+cam.position.set(260,230,300);
+const ctl=new THREE.OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.target.set(...T);
+S.add(new THREE.HemisphereLight(0xffffff,0x8899aa,.95));
+let dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(150,300,200);S.add(dl);
+dl=new THREE.DirectionalLight(0xffffff,.4);dl.position.set(-200,120,-150);S.add(dl);
+// grid
+const gg=new THREE.Group();S.add(gg);
+function mkGrid(){gg.children.slice().forEach(c=>{gg.remove(c);c.geometry.dispose()});
+ const d=matchMedia('(prefers-color-scheme: dark)').matches;
+ const a=new THREE.GridHelper(600,60,d?0x5b7a99:0x7a96b3,d?0x26323e:0xd2dce6);a.position.y=-.1;
+ const b=new THREE.GridHelper(600,6,d?0x6d8dac:0x6f8cab,d?0x6d8dac:0x6f8cab);b.position.y=-.05;
+ gg.add(a,b)}
+mkGrid();matchMedia('(prefers-color-scheme: dark)').addEventListener('change',mkGrid);
+// materials
+const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.55,metalness:.1},o));
+const m={plate:M(0x6fb0dc,{transparent:true,opacity:.9,roughness:.3}),brass:M(0xc9a227,{metalness:.8,roughness:.3}),
+ rub:M(0x1d1d1f,{roughness:.9}),hub:M(0xb8c0c8,{metalness:.6}),yel:M(0xf2c200),steel:M(0x9aa5b1,{metalness:.7,roughness:.35}),
+ blk:M(0x1a1a1c),sil:M(0xd5dbe1,{metalness:.8,roughness:.3}),teal:M(0x00878f),blue:M(0x1d5fbf),red:M(0xc0392b),
+ org:M(0xff7a1a,{roughness:.4}),cell:M(0x2f8f5b),pcb:M(0xb02222),wht:M(0xf4f4f4,{roughness:.4})};
+const edge=new THREE.LineBasicMaterial({color:0x123a5c,transparent:true,opacity:.55});
+function mk(g,mt,par,pr,x=0,y=0,z=0){const o=new THREE.Mesh(g,mt);o.position.set(x,y,z);o.userData.printable=!!pr;par.add(o);return o}
+const B=(w,h,d,mt,x,y,z,par,pr)=>mk(new THREE.BoxGeometry(w,h,d),mt,par,pr,x,y,z);
+function Cy(r,h,mt,x,y,z,par,ax,seg,pr){const g=new THREE.CylinderGeometry(r,r,h,seg||24);if(ax==='z')g.rotateX(PI/2);if(ax==='x')g.rotateZ(PI/2);return mk(g,mt,par,pr,x,y,z)}
+const edges=o=>o.add(new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry,20),edge));
+// parts / layers
+const root=new THREE.Group();S.add(root);const parts=[];
+function part(l,o){const g=new THREE.Group();root.add(g);parts.push({g,l,o});return g}
+const low=part('chassis',[0,0,0]),le=part('elec',[0,35,0]),sta=part('chassis',[0,65,0]),up=part('chassis',[0,120,0]),ue=part('elec',[0,155,0]),drv=part('wheels',[0,-50,0]),sc=part('scoop',[55,0,0]);
+// 2D helpers (x,z world -> shape x,-z)
+const pth=pts=>{const p=new THREE.Path();pts.forEach(([x,z],i)=>i?p.lineTo(x,-z):p.moveTo(x,-z));p.closePath();return p};
+const ngon=(cx,cz,r,n,a0=0)=>[...Array(n)].map((_,i)=>[cx+r*Math.cos(a0+i*2*PI/n),cz+r*Math.sin(a0+i*2*PI/n)]);
+function plateGeo(holes){const L=180,W=140,c=12,s=new THREE.Shape();
+ s.moveTo(-L/2+c,-W/2);s.lineTo(L/2-c,-W/2);s.lineTo(L/2,-W/2+c);s.lineTo(L/2,W/2-c);s.lineTo(L/2-c,W/2);s.lineTo(-L/2+c,W/2);s.lineTo(-L/2,W/2-c);s.lineTo(-L/2,-W/2+c);s.closePath();
+ holes.forEach(h=>s.holes.push(pth(h)));
+ const g=new THREE.ExtrudeGeometry(s,{depth:4,bevelEnabled:false,curveSegments:12});g.rotateX(-PI/2);return g}
+const SP=[[-75,-55],[-75,55],[75,-55],[75,55]],sHoles=SP.map(([x,z])=>ngon(x,z,1.7,16));
+// lower deck: honeycomb + servo slot
+const lh=[...sHoles,[[60,-6.5],[84,-6.5],[84,6.5],[60,6.5]]],Rh=6.5,P=Rh+1.8,H3=Math.sqrt(3)*P;
+for(let i=-8;i<=8;i++)for(let j=-8;j<=8;j++){const x=i*1.5*P,z=j*H3+(i&1?H3/2:0);
+ if(Math.abs(x)>76||Math.abs(z)>57)continue;
+ if(SP.some(([a,b])=>Math.hypot(a-x,b-z)<11)||(x>50&&Math.abs(z)<13))continue;lh.push(ngon(x,z,Rh,6))}
+let g=plateGeo(lh);const lp=mk(g,m.plate,low,1,0,46,0);edges(lp);
+// upper deck: lotus / chakra vents
+const uh=[...sHoles],cx=48;
+const petal=(a,r0,r1,hw)=>{const u=[],l=[];for(let k=0;k<=8;k++){const t=k/8,s=r0+(r1-r0)*t,h=hw*Math.sin(PI*t);
+ const p=q=>[cx+s*Math.cos(a)-q*Math.sin(a),s*Math.sin(a)+q*Math.cos(a)];u.push(p(h));if(k>0&&k<8)l.unshift(p(-h))}return u.concat(l)};
+for(let i=0;i<12;i++)uh.push(petal(i*PI/6,15,28,3));
+for(let i=0;i<8;i++)uh.push(petal(i*PI/4+PI/8,5,12,2.2));
+uh.push(ngon(cx,0,2.2,16));
+g=plateGeo(uh);const up_p=mk(g,m.plate,up,1,0,90,0);edges(up_p);
+// embossed text (stroke font, grid 2x4)
+const F={A:'0003 0314 1423 2300 0222',B:'0004 0414 1423 2312 1202 1221 2110 1000',C:'2314 1403 0301 0110 1021',D:'0004 0414 1423 2321 2110 1000',E:'0004 0424 0222 0020',F:'0004 0424 0222',G:'2314 1403 0301 0110 1021 2122 2212',H:'0004 2024 0222',I:'1004 0424 0020',J:'2421 2110 1001',K:'0004 0224 0220',L:'0004 0020',M:'0004 0412 1224 2420',N:'0004 2024 0420',O:'0004 2024 0020 0424',P:'0004 0424 2422 2202',Q:'0004 2024 0020 0424 1120',R:'0004 0424 2422 2202 1220',S:'0424 0402 0222 2220 0020',T:'0424 1004',U:'0400 2420 0020',V:'0410 1024',W:'0400 2420 0012 1220',X:'0420 0024',Y:'0412 2412 1210',Z:'0424 2400 0020','0':'0004 2024 0020 0424','1':'1004 0314 0020','2':'0424 2422 2202 0200 0020','3':'0424 2420 0222 0020','4':'0402 0222 2420','5':'0424 0402 0222 2220 0020','6':'0004 0020 2022 2202 0424','7':'0424 2400','8':'0004 2024 0020 0424 0222','9':'0424 0402 2024 0222 0020','/':'0024','[':'1404 0400 0010',']':'1424 2420 2010','-':'0222','.':'1011'};
+const tg=new THREE.Group();up.add(tg);
+function label(s){while(tg.children.length){const c=tg.children.pop();c.geometry.dispose()}
+ s=s.toUpperCase();const u=Math.min(1.3,90/(s.length*3.2)),pi=3.2*u,t=Math.max(.8,.65*u),w=s.length*pi-1.2*u,x0=-5-w/2,z0=45;
+ [...s].forEach((ch,i)=>(F[ch]||'').split(' ').filter(Boolean).forEach(q=>{
+ const x1=x0+i*pi+q[0]*u,z1=z0-q[1]*u,x2=x0+i*pi+q[2]*u,z2=z0-q[3]*u,len=Math.hypot(x2-x1,z2-z1);
+ const o=mk(new THREE.BoxGeometry(len+t,.8,t),m.plate,tg,1,(x1+x2)/2,94.4,(z1+z2)/2);o.rotation.y=Math.atan2(-(z2-z1),x2-x1)}))}
+label($('lbl').value);$('lbl').addEventListener('input',e=>label(e.target.value));
+// standoffs + screws
+SP.forEach(([x,z])=>{Cy(3,40,m.brass,x,70,z,sta,'y',6);Cy(2.8,1.8,m.steel,x,94.9,z,sta,'y',16);Cy(2.8,1.8,m.steel,x,45.1,z,sta,'y',16)});
+// drivetrain
+[-55,55].forEach(x=>[-1,1].forEach(s=>{
+ B(22,22,40,m.yel,x,32.5,s*50,drv);Cy(3,26,m.steel,x,32.5,s*83,drv,'z',16);
+ B(24,2,25,m.steel,x,45,s*57.5,drv,1);B(24,22,2,m.steel,x,35,s*69,drv,1);
+ const wz=s*84.5;Cy(30,25,m.rub,x,32.5,wz,drv,'z',40);Cy(12,27,m.hub,x,32.5,wz,drv,'z',24);Cy(3.4,29,m.steel,x,32.5,wz,drv,'z',12);
+ for(let k=0;k<20;k++){const a=k*PI/10,o=B(2.5,10,25,m.rub,x+31.25*Math.cos(a),32.5+31.25*Math.sin(a),wz,drv);o.rotation.z=a}}));
+// front scoop: two curved halves leaving a 26 mm kicker gap
+function half(sg){const f=[],b=[];for(let i=0;i<=10;i++){const z=13+47*i/10,xf=100+25*(z/60)**2;f.push([xf,sg*z]);b.unshift([xf-3,sg*z])}
+ const s=new THREE.Shape();f.concat(b).forEach(([x,z],i)=>i?s.lineTo(x,-z):s.moveTo(x,-z));s.closePath();
+ const g=new THREE.ExtrudeGeometry(s,{depth:45,bevelEnabled:false});g.rotateX(-PI/2);const o=mk(g,m.org,sc,1,0,10,0);edges(o)}
+half(1);half(-1);
+[-30,-18,18,30].forEach(z=>B(22,3,14,m.org,93,51.5,z,sc,1));
+// kicker servo (hangs through deck slot) + arm
+B(22.5,22.5,12,m.blue,72,40.75,0,sc);B(32.5,2.5,12,m.blue,72,51.25,0,sc);Cy(5,3.5,m.wht,68,27.75,0,sc,'y',20);B(27,3.5,7,m.org,81.5,27.75,0,sc,1);
+// lower electronics
+B(77,12,38,m.blk,-38,56,0,le);[-10,10].forEach(z=>{Cy(9,65,m.cell,-38,62,z,le,'x',24);Cy(8,1,m.sil,-70.8,62,z,le,'x',20)});
+B(43,1.6,43,m.pcb,28,56,0,le);B(22,24,14,m.blk,28,69,0,le);[-1,1].forEach(s=>B(30,10,8,m.blue,28,61,s*19,le));B(8,8,8,m.sil,40,61,0,le);
+// upper electronics
+const ar=new THREE.Group();ar.position.set(-20,98,0);ue.add(ar);
+B(68.6,1.6,53.4,m.teal,0,0,0,ar);B(16,11,12,m.sil,-30,6.3,-14,ar);B(14,11,9,m.blk,-30,6.3,16,ar);
+[-24.5,24.5].forEach(z=>B(60,8.5,2.54,m.blk,2,5.05,z,ar));B(35,7,8,m.blk,10,4.3,0,ar);Cy(3,2,m.red,-20,1.8,-1,ar,'y',16);
+const hc=new THREE.Group();hc.position.set(-75,98,0);hc.rotation.y=PI/2;ue.add(hc);
+B(37.5,1.6,15.2,m.blue,0,0,0,hc);B(13.5,2.2,12.5,m.sil,3,1.9,0,hc);B(2.54,8.5,15,m.blk,-17,4.3,0,hc);
+const sw=new THREE.Group();sw.position.set(-35,94,-50);ue.add(sw);B(19,12,13,m.blk,0,6,0,sw);const rk=B(15,2,9,m.red,0,13,0,sw);rk.rotation.z=.2;
+// football
+const ball=mk(new THREE.IcosahedronGeometry(30,2),M(0xf2f2f2,{flatShading:true,roughness:.5}),S,0,128.5,30,0);
+$('ball').onchange=e=>ball.visible=e.target.checked;
+// layers / explode / views
+document.querySelectorAll('[data-l]').forEach(c=>c.onchange=()=>parts.filter(p=>p.l===c.dataset.l).forEach(p=>p.g.visible=c.checked));
+let exT=0,ex=0;const place=t=>parts.forEach(p=>p.g.position.set(p.o[0]*t,p.o[1]*t,p.o[2]*t));
+$('ex').onclick=e=>{exT=exT?0:1;e.target.classList.toggle('on',!!exT)};
+const V={iso:[260,230,300],top:[20,560,.01],front:[560,60,0],side:[20,60,560]};let tw=null;
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ctl.target.set(...T);tw={a:cam.position.clone(),b:new THREE.Vector3(...V[b.dataset.v]),t:0}});
+function size(){const w=host.clientWidth,h=host.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+const clk=new THREE.Clock();
+(function loop(){requestAnimationFrame(loop);const dt=clk.getDelta();
+ if(Math.abs(ex-exT)>.001){ex+=(exT-ex)*Math.min(1,dt*6);place(ex)}
+ if(tw){tw.t=Math.min(1,tw.t+dt/.6);cam.position.lerpVectors(tw.a,tw.b,1-Math.pow(1-tw.t,3));if(tw.t>=1)tw=null}
+ ctl.update();R.render(S,cam)})();
+// STL export
+function build(printable){const prev=ex;place(0);S.updateMatrixWorld(true);
+ const out=new THREE.Group();out.rotation.x=PI/2; // Y-up -> Z-up for slicers
+ root.traverse(o=>{if(o.isMesh&&(!printable||o.userData.printable)){const c=new THREE.Mesh(o.geometry,o.material);c.applyMatrix4(o.matrixWorld);out.add(c)}});
+ out.updateMatrixWorld(true);place(prev);return out}
+async function save(printable){const st=$('st');
+ try{const bin=$('fmt').value==='bin',data=new THREE.STLExporter().parse(build(printable),{binary:bin});
+  const blob=new Blob([data],{type:'model/stl'}),name=printable?'robosoccer_4wd_printable_parts.stl':'robosoccer_4wd_full_assembly.stl';
+  const d=window.claude?await window.claude.use('downloads'):null;
+  if(d){await d.save({filename:name,data:blob});st.textContent='Saved '+name+' ('+Math.round(blob.size/1024)+' KB)'}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();st.textContent='Exported '+name}
+ }catch(e){st.textContent=e&&e.code==='declined'?'Save cancelled.':'Export failed: '+((e&&e.message)||e)}}
+$('e1').onclick=()=>save(true);$('e2').onclick=()=>save(false);
+</script></body></html>
